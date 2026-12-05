@@ -11,7 +11,9 @@ against ANY of its configured IPs (wan_ip and/or lan_ip):
 
 On success, ``online_status`` is set to True and ``last_seen_online`` is
 refreshed. On failure, ``online_status`` is set to False (the last known
-``last_seen_online`` timestamp is preserved). ``last_scanned_at`` is stamped
+``last_seen_online`` timestamp is preserved). A device found online may
+also have its status set to Available, when its type's Network Scan settings
+ask for that; see ``status_automation``. ``last_scanned_at`` is stamped
 whenever the device actually has an IP to probe; a device with no IP (or that
 has never been probed) is considered "unknown" rather than offline.
 
@@ -200,6 +202,8 @@ def scan_device(db, device: Device, timeout: float | None = None) -> dict:
             online = True
     if not targets:
         return {"ips": [], "checks": {}, "probes": [], "online": False}
+    from .status_automation import apply_auto_available
+
     device.online_status = online
     if online:
         device.last_seen_online = utcnow()
@@ -207,7 +211,9 @@ def scan_device(db, device: Device, timeout: float | None = None) -> dict:
     # device with no IP stays in the "unknown" state.
     if targets:
         device.last_scanned_at = utcnow()
-    return {"ips": [ip for _, ip in targets], "checks": checks, "probes": probes, "online": online}
+    status_change = apply_auto_available(db, device, online=online, trigger="scan")
+    return {"ips": [ip for _, ip in targets], "checks": checks, "probes": probes, "online": online,
+            "status_change": status_change}
 
 
 def _scan_one(device_id: str, timeout: float) -> dict | None:
@@ -264,7 +270,7 @@ class ScanManager:
         return True
 
     def _run_all(self) -> None:
-        online = offline = failed = no_ip = 0
+        online = offline = failed = no_ip = made_available = 0
         try:
             db = SessionLocal()
             try:
@@ -282,6 +288,8 @@ class ScanManager:
                         failed += 1
                     elif result["online"]:
                         online += 1
+                        if result.get("status_change"):
+                            made_available += 1
                     elif not result["ips"]:
                         # Neither a WAN nor a LAN address: counted apart from
                         # "offline", which would claim a check that never ran.
@@ -294,6 +302,8 @@ class ScanManager:
                 "offline": offline,
                 "no_ip": no_ip,
                 "failed": failed,
+                # Devices the Network Scan "when online" rule set to Available.
+                "set_available": made_available,
             }
             db = SessionLocal()
             try:

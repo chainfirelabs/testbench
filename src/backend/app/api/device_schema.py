@@ -592,12 +592,17 @@ def get_type_plugins(type_id: str, db: Session = Depends(get_db), user: User = D
                 for action in actions
             ],
         })
+    fields = get_effective_fields(db, item.id)
+    status_field = next((field for field in fields if field.key == "status"), None)
     return {
         "device_type": item.key,
         "rule_fields": [
             {"key": field.key, "label": field.label}
-            for field in get_effective_fields(db, item.id)
+            for field in fields
         ],
+        # What Network Scan's "set to Available when online" can choose
+        # from: this type's status options, as its own layout spells them.
+        "status_options": list(status_field.options) if status_field else [],
         "plugins": result,
     }
 

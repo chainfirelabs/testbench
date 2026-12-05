@@ -1420,6 +1420,7 @@ def scan_single_device(
         online=result["online"],
         checks=result["checks"],
         probes=result["probes"],
+        status_change=result.get("status_change"),
     )
 
 

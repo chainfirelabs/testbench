@@ -15,3 +15,6 @@ venv/
 
 # Locally built TestBench CLI
 /testbench
+
+# Local planning notes
+/PLAN.md

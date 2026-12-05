@@ -18,7 +18,7 @@ logger = logging.getLogger(__name__)
 class DeviceStatusHook(Protocol):
     name: str
 
-    def on_status_change(self, db: Session, device: Device, old: str, new: str, actor: User) -> None:
+    def on_status_change(self, db: Session, device: Device, old: str, new: str, actor: User | None) -> None:
         ...
 
 
@@ -29,8 +29,12 @@ def register_hook(hook: DeviceStatusHook) -> None:
     _hooks.append(hook)
 
 
-def emit_status_change(db: Session, device: Device, old: str, new: str, actor: User) -> dict:
-    """Run all registered hooks. Returns {hook_name: error} for failures."""
+def emit_status_change(db: Session, device: Device, old: str, new: str, actor: User | None) -> dict:
+    """Run all registered hooks. Returns {hook_name: error} for failures.
+
+    `actor` is None when the application changed the status itself, such as the
+    Network Scan "set to Available when online" rule.
+    """
     failures: dict[str, str] = {}
     for hook in _hooks:
         try:

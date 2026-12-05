@@ -19,6 +19,8 @@ export interface ScanResult {
   online: boolean
   probes?: ScanProbe[]
   error?: string | null
+  /** Set when the scan found the device online and Network Scan moved it to Available. */
+  status_change?: { old: string; new: string } | null
 }
 
 export interface ScanDescription {
@@ -29,6 +31,9 @@ export interface ScanDescription {
   /** row-badge modifier: ok | off | error */
   cls: string
 }
+
+const statusLabel = (status: string) =>
+  status.split(/[_-]/).map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join(' ')
 
 const roleLabel = (role: string) =>
   role === 'wan' ? 'WAN' : role === 'lan' ? 'LAN' : role.toUpperCase()
@@ -52,9 +57,12 @@ export function describeScan(result: ScanResult): ScanDescription {
   }
 
   const where = up.map((p) => `${roleLabel(p.role)} ${p.ip} (${p.services.join(', ')})`).join('; ')
+  const change = result.status_change
+    ? `; status changed from ${statusLabel(result.status_change.old)} to ${statusLabel(result.status_change.new)}`
+    : ''
   return {
     badge: `✓ Online (${up.map((p) => roleLabel(p.role)).join('+')})`,
-    detail: `online via ${where}`,
+    detail: `online via ${where}${change}`,
     cls: 'ok',
   }
 }

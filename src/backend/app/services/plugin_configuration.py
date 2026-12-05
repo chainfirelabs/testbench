@@ -83,6 +83,8 @@ def validate_plugin_configuration(plugin_id: str, configuration: dict) -> None:
             not isinstance(addendum, str) or not addendum.strip() or len(addendum) > 8000
         ):
             raise ValueError("Prompt addendum must be 1 to 8000 characters or null to inherit")
+    if plugin_id == "network-scan":
+        _validate_network_scan(configuration)
     if plugin_id != "device-reboot":
         return
     if configuration.get("method") not in (None, "ssh", "ai"):
@@ -90,6 +92,30 @@ def validate_plugin_configuration(plugin_id: str, configuration: dict) -> None:
     command = configuration.get("ssh_command")
     if command is not None and (not isinstance(command, str) or not command.strip()):
         raise ValueError("Reboot SSH command must not be empty; use null to inherit")
+
+
+# Statuses the "when online" rule never moves; see services/status_automation.py.
+# Duplicated rather than imported: that module imports this one.
+_NEVER_AUTOMATED_STATUSES = {"available", "checked_out"}
+
+
+def _validate_network_scan(configuration: dict) -> None:
+    enabled = configuration.get("auto_available")
+    if enabled is not None and not isinstance(enabled, bool):
+        raise ValueError("Set to Available when online must be true, false, or null to inherit")
+    statuses = configuration.get("auto_available_statuses")
+    if statuses is None:
+        return
+    if not isinstance(statuses, list) or not all(isinstance(item, str) and item.strip() for item in statuses):
+        raise ValueError("Statuses set to Available must be a list of status values, or null for all")
+    if len(statuses) != len(set(statuses)):
+        raise ValueError("Statuses set to Available cannot contain duplicates")
+    excluded = sorted(_NEVER_AUTOMATED_STATUSES & set(statuses))
+    if excluded:
+        raise ValueError(
+            "Statuses set to Available cannot include " + " or ".join(excluded)
+            + ": available is already the target, and a checkout is ended only by its holder or an admin"
+        )
 
 
 def _merge(base: dict, override: dict) -> dict:

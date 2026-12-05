@@ -26,6 +26,7 @@ from ..services.device_schema import (
     validate_plugin_invocation,
 )
 from ..services.plugin_configuration import resolve_plugin_configuration, validate_plugin_configuration
+from ..services.status_automation import apply_auto_available
 from ..services.ai_configuration import resolve_ai_configuration, validate_ai_profile_references
 from ..services.plugin_host import registry
 from ..services.test_run_report import build_report
@@ -692,7 +693,7 @@ def network_scan_results(
     ))
     if prior:
         return prior.result
-    updated, stale = [], []
+    updated, stale, set_available = [], [], []
     for item in body.items:
         device = db.get(Device, item.device_id)
         if not device:
@@ -710,8 +711,11 @@ def network_scan_results(
             device.last_scanned_at = utcnow()
             if item.online:
                 device.last_seen_online = utcnow()
+            if apply_auto_available(db, device, online=item.online,
+                                    trigger="plugin.network_scan"):
+                set_available.append(item.device_id)
             updated.append(item.device_id)
-    result = {"updated": updated, "stale": stale}
+    result = {"updated": updated, "stale": stale, "set_available": set_available}
     db.add(PluginResultReceipt(plugin_id=plugin_id, run_id=body.run_id, result=result))
     log_action(db, None, "plugin.network_scan.result", "device", None, {**result, "run_id": body.run_id})
     db.commit()

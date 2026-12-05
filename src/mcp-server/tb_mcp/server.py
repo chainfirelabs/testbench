@@ -27,7 +27,8 @@ before the rename. All of those refer to what is now Software.
 THE ENTITIES.
 - Device: a physical unit, addressed by its `unique_id` (e.g. "dev-0042").
   Statuses: available, checked_out, inventory, missing, broken. `online` is
-  separate and comes from network scanning, not from status.
+  separate and comes from network scanning, not from status (unless an admin
+  turned on Network Scan's "set to Available when online" for the type).
 - Software: a name plus a version. Several versions of one name form a version
   group; a bare name always means the CURRENT version (the highest numeric
   version; request a specific version explicitly when needed).

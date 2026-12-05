@@ -40,6 +40,10 @@ SCHEMA = {
         "notes": [
             "`online_status` comes from network scanning and is independent of `status`: "
             "a device can be `available` and offline.",
+            "One exception, off unless an admin enables it per device type: Network Scan's "
+            "'set to Available when online' moves a device to `available` whenever a scan "
+            "finds it online. It never changes `checked_out`, and its "
+            "changes appear in `get_device_history` as `device.status.auto_available`.",
             "`checked_out_by`/`checked_out_at` are stamped by the API when status "
             "becomes `checked_out`, and cleared when it leaves that status.",
             "`checkout_purpose` is free text saying why the device is out, written by "

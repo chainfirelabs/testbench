@@ -37,6 +37,7 @@ ACTION_SUMMARIES = {
     "device.update": "Device updated",
     "device.delete": "Device deleted",
     "device.scan": "Network scan",
+    "device.status.auto_available": "Set to Available: online",
     "device.info_start": "Device info lookup started",
     "device.info_failed": "Device info lookup could not start",
     "device.bulk": "Bulk edit",

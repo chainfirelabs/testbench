@@ -1,5 +1,35 @@
 # Release notes
 
+## 1.15.3
+
+- **Set to Available when online.** A new Network Scan option, off by
+  default. In **Schema → Plugins**, with Network Scan enabled for a device
+  type, an admin can tick *Set to Available when online*. Any scan that then
+  finds a device online changes its status to Available.
+  - It never changes Available or Checked Out devices; a checkout is still
+    ended only by its holder or an admin.
+  - It applies on every scan, including to devices that were already online:
+    a reachable device set to Inventory or Broken goes back to Available at
+    the next scan. Limit the statuses, or use a per-device override, to keep
+    one.
+  - It can be limited to chosen statuses (for example only Missing). Left
+    unrestricted, it covers every status except Available and Checked Out,
+    including ones added later.
+  - Network Scan's rules and per-device overrides apply to it like any other
+    plugin setting.
+  - Each change is in the device's history as "Set to Available:
+    online", attributed to no user. A single-device scan says so in its
+    message; fleet scans count changes in their summary (`set_available`).
+  - Stored in the Network Scan assignment's configuration
+    (`auto_available`, `auto_available_statuses`); no migration.
+- **Frontend dependency security updates.** Vite 8.4.1, Vue 3.5.47, AG Grid
+  36.3.0 and @vitejs/plugin-vue 6.1.1 (in-range lockfile updates), clearing
+  the high-severity npm advisories (Vite dev server, Vue server renderer XSS,
+  brace-expansion and source-map-js denial of service).
+- **Logo as the tab icon.** The browser tab (and a phone's home-screen
+  shortcut) now shows the TestBench logo instead of the browser's blank page
+  icon.
+
 ## 1.15.2
 
 - **MCP server: test runs.** New tools let an assistant answer "show me the

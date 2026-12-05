@@ -928,6 +928,9 @@ class DeviceScanResult(BaseModel):
     # which is not the same as offline.
     probes: list[DeviceScanProbe] = Field(default_factory=list)
     error: str | None = None
+    # Set when this scan found the device online and its type's Network
+    # Scan settings moved it to Available: {"old": "missing", "new": "available"}.
+    status_change: dict | None = None
 
 
 class DeviceScanState(BaseModel):

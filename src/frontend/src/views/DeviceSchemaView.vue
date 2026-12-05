@@ -944,6 +944,14 @@ const aiProfiles = ref<any[]>([])
 const aiModels = (profileId?: string | null) => aiProfiles.value.find((item) => item.id === profileId)?.models || []
 const pluginRuleFields = ref<{ key: string; label: string }[]>([])
 const configDrafts = ref<Record<string, string>>({})
+// This type's Status options, for Network Scan's "set to Available when online".
+const statusOptions = ref<string[]>([])
+// Available is the target and a checkout is its holder's to end, so neither is offered.
+const NEVER_AUTOMATED_STATUSES = ['available', 'checked_out']
+const automatableStatuses = computed(() =>
+  statusOptions.value.filter((status) => !NEVER_AUTOMATED_STATUSES.includes(status)))
+// Plugins whose settings have a form here rather than the raw JSON editor.
+const STRUCTURED_PLUGINS = ['device-reboot', 'device-info-agent', 'network-scan']
 const pluginRules = (row: PluginRow): PluginRule[] => row.configuration._rules || (row.configuration._rules = [])
 const DISCOVERY_ROLE_OPTIONS = [
   { value: 'discovery_hardware', label: 'Hardware version' },
@@ -951,6 +959,11 @@ const DISCOVERY_ROLE_OPTIONS = [
   { value: 'discovery_lan_mac', label: 'LAN MAC' },
   { value: 'discovery_wan_mac', label: 'WAN MAC' },
 ]
+
+/** Null covers every status but Available and Checked Out, including ones added later. */
+function toggleAutoAvailableStatuses(configuration: Record<string, any>, enabled: boolean) {
+  configuration.auto_available_statuses = enabled ? [...automatableStatuses.value] : null
+}
 
 function toggleDiscoveryOverride(configuration: Record<string, any>, enabled: boolean) {
   configuration.discovery_roles = enabled
@@ -997,18 +1010,26 @@ async function loadPlugins() {
     return
   }
   const [result, profiles] = await Promise.all([
-    api<{ plugins: PluginRow[]; rule_fields: { key: string; label: string }[] }>(
+    api<{ plugins: PluginRow[]; rule_fields: { key: string; label: string }[]; status_options?: string[] }>(
       `/device-schema/types/${encodeURIComponent(activeTypeId.value)}/plugins`,
     ),
     api<any[]>('/ai/providers'),
   ])
   aiProfiles.value = profiles.filter((item) => item.enabled)
   pluginRuleFields.value = result.rule_fields || []
+  statusOptions.value = result.status_options || []
   pluginRows.value = result.plugins.map(row => row.plugin_id === 'device-reboot'
     ? { ...row, configuration: { ...row.configuration, method: row.configuration.method ?? null } }
     : row.plugin_id === 'device-info-agent'
       ? { ...row, configuration: { ...row.configuration } }
-      : row)
+      : row.plugin_id === 'network-scan'
+        ? { ...row, configuration: {
+            ...row.configuration,
+            auto_available: row.configuration.auto_available === true,
+            auto_available_statuses: Array.isArray(row.configuration.auto_available_statuses)
+              ? row.configuration.auto_available_statuses : null,
+          } }
+        : row)
   configDrafts.value = Object.fromEntries(
     result.plugins.map((row) => [row.plugin_id, JSON.stringify(row.configuration || {}, null, 2)]),
   )
@@ -1021,7 +1042,7 @@ async function savePlugins() {
       .map((row) => {
         let configuration: Record<string, any> = {}
         try {
-          configuration = ['device-reboot', 'device-info-agent'].includes(row.plugin_id)
+          configuration = STRUCTURED_PLUGINS.includes(row.plugin_id)
             ? row.configuration : JSON.parse(configDrafts.value[row.plugin_id] || '{}')
         } catch {
           throw new Error(`${row.label} configuration must be valid JSON`)
@@ -1719,6 +1740,36 @@ onMounted(async () => {
               <button type="button" class="btn btn-danger" :disabled="yamlOwned(row.configuration_source)" @click="removePluginRule(row, index)">Remove</button>
             </div>
           </div>
+        </div>
+        <div v-else-if="row.enabled && row.plugin_id === 'network-scan'" class="config">
+          <label class="check">
+            <input type="checkbox" v-model="row.configuration.auto_available" :disabled="yamlOwned(row.configuration_source)" />
+            Set to Available when online
+          </label>
+          <small class="muted">
+            Whenever a scan finds a device online, its status changes to Available, even if someone
+            set another status while it was online. Available and Checked Out devices are never
+            changed. Off by default.
+          </small>
+          <fieldset v-if="row.configuration.auto_available" class="config-fieldset">
+            <legend>Statuses to change</legend>
+            <label class="check">
+              <input type="checkbox" :checked="Array.isArray(row.configuration.auto_available_statuses)"
+                :disabled="yamlOwned(row.configuration_source)"
+                @change="toggleAutoAvailableStatuses(row.configuration, ($event.target as HTMLInputElement).checked)" />
+              Only these statuses
+            </label>
+            <template v-if="Array.isArray(row.configuration.auto_available_statuses)">
+              <label v-for="status in automatableStatuses" :key="status" class="check">
+                <input v-model="row.configuration.auto_available_statuses" type="checkbox" :value="status"
+                  :disabled="yamlOwned(row.configuration_source)" /> {{ optionLabel(status) }}
+              </label>
+            </template>
+            <small v-else class="muted">Every status except Available and Checked Out, including ones added later.</small>
+          </fieldset>
+          <p v-if="row.configuration.auto_available && statusOptions.length && !statusOptions.includes('available')" class="error">
+            This type's Status field has no Available option, so no status will be changed.
+          </p>
         </div>
         <label v-else-if="row.enabled" class="config">
           Configuration (JSON)

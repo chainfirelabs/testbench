@@ -46,6 +46,38 @@ type. Nothing is available until it is enabled, and the API repeats the check
 on every invocation — so Reboot can be enabled for Routers and remain
 impossible to invoke for a phone, including through a direct API call.
 
+### Network Scan: set to Available when online
+
+With Network Scan enabled for a type, its settings offer **Set to Available
+when online**, off by default. Whenever a scan finds a device online, its
+status changes to Available.
+
+- Available and Checked Out devices are never changed. Ending a checkout stays
+  with its holder or an admin.
+- It applies on every scan, not only when a device comes back. A device set
+  to Inventory or Broken while it is online is moved back to Available by the
+  next scan. To keep such a status, leave it out of **Only these statuses** or
+  turn the setting off for that device with a per-device override.
+- **Only these statuses** limits it to the statuses ticked (for example only
+  Missing). Otherwise it covers every status except Available and Checked Out,
+  including options added later.
+- Nothing changes if the type's Status field has no `available` option.
+- Network Scan's rules and per-device overrides can turn it on or off for
+  particular devices, like any other plugin setting.
+- Each change is written to the audit log and the device's history as
+  `device.status.auto_available`, attributed to no user.
+
+In a YAML device schema it is the plugin's configuration:
+
+```yaml
+plugins:
+  - id: network-scan
+    enabled: true
+    config:
+      auto_available: true
+      auto_available_statuses: [missing]   # omit or null for all statuses
+```
+
 ## Deleting and disabling
 
 A type assigned to devices cannot be deleted; disable it instead, which takes
